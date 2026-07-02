@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Výdavky">
+<meta name="theme-color" content="#1f6b5c">
+<title>Výdavkový denník</title>
+<style>
+  :root{
+    --paper:#eef0e7; --paper-card:#f9f8f3;
+    --ink:#23262b; --ink-soft:#6b6f63;
+    --accent:#1f6b5c; --accent-dark:#154f44; --accent-soft:#dce8e1;
+    --warn:#b1502e; --warn-soft:#f3ddd2;
+    --ok-soft:#e1ead7; --line:#d2d4c4;
+    --font-d:'Iowan Old Style','Palatino Linotype',Georgia,serif;
+    --font-m:'JetBrains Mono','SF Mono',Menlo,Consolas,monospace;
+    --font-b:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-b);-webkit-font-smoothing:antialiased;}
+
+  #app{max-width:640px;margin:0 auto;padding:14px 14px calc(84px + var(--safe-b));}
+
+  header.top{padding:2px 2px 12px;}
+  header.top h1{font-family:var(--font-d);font-weight:600;font-size:24px;margin:0;}
+
+  /* balance card */
+  .balance-card{
+    background:linear-gradient(150deg, var(--accent) 0%, var(--accent-dark) 100%);
+    color:#fff;border-radius:12px;padding:16px 16px 14px;margin-bottom:14px;
+    box-shadow:0 3px 10px rgba(21,79,68,0.25);
+  }
+  .balance-card .total-label{font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;opacity:.75;}
+  .balance-card .total-num{font-family:var(--font-m);font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;margin:2px 0 10px;}
+  .balance-card .total-num.negative{color:#ffc9b3;}
+  .acct-chips{display:flex;gap:10px;}
+  .acct-chip{
+    flex:1;background:rgba(255,255,255,.13);border-radius:8px;padding:8px 10px;
+    border:1px solid rgba(255,255,255,.18);
+  }
+  .acct-chip .an{font-size:11.5px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .acct-chip .ab{font-family:var(--font-m);font-size:15.5px;font-variant-numeric:tabular-nums;margin-top:1px;}
+  .acct-chip .ab.negative{color:#ffc9b3;}
+
+  .banner{display:none;background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn);border-radius:8px;padding:10px 12px;font-size:13.5px;margin-bottom:12px;line-height:1.5;}
+  #install-banner{display:none;background:var(--accent-soft);border:1px solid var(--accent);border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:13.5px;line-height:1.5;color:var(--accent-dark);}
+  #install-banner strong{display:block;margin-bottom:3px;}
+
+  nav.bottom-tabs{
+    position:fixed;bottom:0;left:0;right:0;background:var(--paper-card);
+    border-top:1px solid var(--line);display:flex;padding-bottom:var(--safe-b);
+    z-index:30;max-width:640px;margin:0 auto;
+  }
+  @media(min-width:641px){nav.bottom-tabs{left:50%;transform:translateX(-50%);width:640px;}}
+  .tab-btn{flex:1;border:none;background:transparent;color:var(--ink-soft);font-size:10.5px;font-family:var(--font-b);padding:9px 2px 7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;}
+  .tab-btn .ico{font-size:21px;line-height:1;}
+  .tab-btn.active{color:var(--accent);font-weight:700;}
+  .tab-btn:focus-visible{outline:2px solid var(--accent-dark);outline-offset:-2px;}
+
+  main{background:var(--paper-card);border:1px solid var(--line);border-radius:10px;padding:18px 16px 22px;}
+  .panel{display:none;} .panel.active{display:block;}
+  h2.section-title{font-family:var(--font-d);font-size:19px;margin:0 0 14px;}
+  h3.sub-title{font-family:var(--font-d);font-size:15px;margin:20px 0 8px;}
+
+  label{display:block;font-size:12px;color:var(--ink-soft);margin-bottom:3px;text-transform:uppercase;letter-spacing:.4px;}
+  .field{margin-bottom:13px;}
+  input[type=text],input[type=number],input[type=date],input[type=month],select{
+    width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:8px;
+    background:#fff;color:var(--ink);font-family:var(--font-b);font-size:16px;
+    -webkit-appearance:none;appearance:none;
+  }
+  input:focus,select:focus{outline:2px solid var(--accent);border-color:var(--accent);}
+  .row{display:flex;gap:10px;} .row>.field{flex:1;min-width:0;}
+
+  .segmented{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+  .segmented button{flex:1;border:none;background:#fff;color:var(--ink-soft);padding:11px 4px;font-size:13.5px;font-family:var(--font-b);cursor:pointer;border-right:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .segmented button:last-child{border-right:none;}
+  .segmented button.active{background:var(--accent);color:#fff;font-weight:600;}
+  .segmented.imp-seg button.sel-skip.active{background:var(--warn);}
+
+  /* payee chips */
+  .payee-chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;}
+  .payee-chip{
+    background:var(--accent-soft);border:1px solid var(--accent);color:var(--accent-dark);
+    border-radius:20px;padding:6px 13px;font-size:13.5px;cursor:pointer;font-family:var(--font-b);
+    max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .payee-chip:active{background:var(--accent);color:#fff;}
+  .payee-chip .pc-amt{font-family:var(--font-m);font-size:12px;opacity:.75;margin-left:4px;}
+
+  .cat-add-row{display:flex;gap:8px;}
+  .cat-add-row select,.cat-add-row input[type=text]{flex:1;min-width:0;}
+  .icon-btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;width:42px;flex-shrink:0;font-size:20px;cursor:pointer;}
+  .inline-add{display:none;gap:8px;margin-top:8px;}
+  .inline-add.show{display:flex;}
+
+  .btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:13px 16px;font-family:var(--font-b);font-size:16px;font-weight:600;cursor:pointer;width:100%;}
+  .btn:active{filter:brightness(.9);}
+  .btn.secondary{background:#fff;color:var(--accent-dark);border:1px solid var(--accent);}
+  .btn.danger-outline{background:#fff;color:var(--warn);border:1px solid var(--warn);}
+  .btn.small{width:auto;padding:8px 13px;font-size:14px;}
+
+  .tx-list{list-style:none;margin:0;padding:0;}
+  .tx-row{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);}
+  .tx-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+  .tx-main{flex:1;min-width:0;}
+  .tx-cat{font-size:14px;font-weight:600;}
+  .tx-note{font-size:12.5px;color:var(--ink-soft);}
+  .tx-meta{font-size:11.5px;color:var(--ink-soft);}
+  .tx-amount{font-family:var(--font-m);font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .tag-skip{color:var(--warn);font-weight:normal;font-size:12px;}
+  .tag-acct{color:var(--ink-soft);font-weight:normal;font-size:11.5px;}
+  .tx-del{background:none;border:none;color:var(--ink-soft);font-size:18px;cursor:pointer;padding:6px;border-radius:6px;}
+  .tx-del:active{color:var(--warn);background:var(--warn-soft);}
+  .empty-note{color:var(--ink-soft);font-style:italic;font-size:14px;padding:10px 0;}
+
+  .receipt{background:var(--paper);border:1px solid var(--line);border-radius:8px 8px 0 0;padding:14px 16px 18px;}
+  .receipt-month{font-family:var(--font-d);font-size:14px;color:var(--ink-soft);margin:0 0 8px;text-transform:capitalize;}
+  .receipt-line{display:flex;justify-content:space-between;align-items:baseline;margin:3px 0;}
+  .receipt-line .lbl{font-size:13px;color:var(--ink-soft);}
+  .receipt-line .val{font-family:var(--font-m);font-size:14px;font-variant-numeric:tabular-nums;}
+  .receipt-total .val{font-size:28px;font-weight:700;}
+  .receipt-status{margin-top:4px;font-size:13px;font-weight:600;}
+  .receipt-status.ok{color:var(--accent-dark);}
+  .receipt-status.warn{color:var(--warn);}
+  .progress-track{height:8px;background:#fff;border:1px solid var(--line);border-radius:5px;margin-top:10px;overflow:hidden;}
+  .progress-fill{height:100%;background:var(--accent);border-radius:5px;transition:width .4s ease;}
+  .progress-fill.over{background:var(--warn);}
+  .perforation{height:11px;margin-bottom:14px;background-image:radial-gradient(circle,var(--paper-card) 3px,transparent 3.6px);background-size:16px 11px;background-repeat:repeat-x;background-position:4px 0;}
+
+  .tally-row{margin-bottom:10px;}
+  .tally-head{display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px;}
+  .tally-head .cat-name{display:flex;align-items:center;gap:6px;min-width:0;}
+  .tally-head .amt{font-family:var(--font-m);font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .tally-bar-track{height:7px;background:#fff;border:1px solid var(--line);border-radius:4px;overflow:hidden;}
+  .tally-bar-fill{height:100%;border-radius:4px;transition:width .4s ease;}
+
+  .compare-block{display:flex;gap:14px;margin-top:4px;}
+  .compare-item{flex:1;}
+  .compare-item .num{font-family:var(--font-m);font-size:18px;font-variant-numeric:tabular-nums;display:block;}
+  .compare-item .lab{font-size:12px;color:var(--ink-soft);}
+  .compare-item.imp .num{color:var(--accent-dark);}
+  .compare-item.skip .num{color:var(--warn);}
+
+  .tip-box{background:var(--ok-soft);border-left:3px solid var(--accent);padding:10px 12px;border-radius:4px;font-size:13.5px;margin-top:14px;font-family:var(--font-d);font-style:italic;}
+  .tip-box.warn{background:var(--warn-soft);border-left-color:var(--warn);}
+
+  .cat-list{list-style:none;margin:0;padding:0;}
+  .cat-row{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line);}
+  .cat-row .name{flex:1;font-size:14.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+  .cat-row .count{font-size:12px;color:var(--ink-soft);font-family:var(--font-m);}
+  .cat-row .del-cat-btn{background:none;border:none;color:var(--ink-soft);font-size:16px;cursor:pointer;padding:6px;border-radius:6px;}
+  .cat-row .del-cat-btn:active{color:var(--warn);}
+  .cat-row .del-cat-btn:disabled{opacity:.3;cursor:not-allowed;}
+
+  .acct-edit{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px;}
+  .acct-edit .row{margin-bottom:0;}
+
+  .data-stat{display:flex;justify-content:space-between;font-size:13.5px;padding:6px 0;border-bottom:1px dashed var(--line);}
+  .data-stat .v{font-family:var(--font-m);}
+  .export-row{display:flex;gap:10px;margin-top:14px;}
+  .export-row .btn{font-size:14px;}
+
+  .help-box{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:14px;font-size:13.5px;line-height:1.7;color:var(--ink-soft);}
+  .help-box strong{color:var(--ink);}
+
+  #toast{
+    position:fixed;bottom:calc(70px + var(--safe-b) + 10px);left:50%;transform:translateX(-50%);
+    background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:13.5px;
+    opacity:0;pointer-events:none;transition:opacity .25s;max-width:88%;text-align:center;z-index:50;
+  }
+  #toast.show{opacity:1;}
+  #toast.err{background:var(--warn);}
+  @media(prefers-reduced-motion:reduce){#toast,.progress-fill,.tally-bar-fill{transition:none;}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top"><h1>Výdavkový denník</h1></header>
+
+  <!-- BALANCE CARD -->
+  <div class="balance-card">
+    <div class="total-label">Spolu na účtoch</div>
+    <div class="total-num" id="total-balance">0,00 €</div>
+    <div class="acct-chips" id="acct-chips"></div>
+  </div>
+
+  <div class="banner" id="weekly-banner"></div>
+  <div id="install-banner"></div>
+
+  <main>
+    <!-- ADD -->
+    <section class="panel active" id="tab-add">
+      <h2 class="section-title">Nový výdavok</h2>
+      <div id="add-form">
+
+        <div class="field">
+          <label for="f-payee">Príjemca / obchod</label>
+          <input type="text" id="f-payee" list="payee-datalist" placeholder="napr. Lidl, Netflix, nájom…" autocomplete="off">
+          <datalist id="payee-datalist"></datalist>
+          <div class="payee-chips" id="payee-chips"></div>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="f-date">Dátum</label>
+            <input type="date" id="f-date" required>
+          </div>
+          <div class="field">
+            <label for="f-amount">Suma (€)</label>
+            <input type="number" id="f-amount" step="0.01" min="0.01" inputmode="decimal" placeholder="0,00" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Z ktorého účtu?</label>
+          <div class="segmented" id="acct-seg"></div>
+        </div>
+
+        <div class="field">
+          <label for="f-category">Kategória</label>
+          <div class="cat-add-row">
+            <select id="f-category" required></select>
+            <button type="button" class="icon-btn" id="btn-toggle-newcat" title="Nová kategória">+</button>
+          </div>
+          <div class="inline-add" id="inline-add-cat">
+            <input type="text" id="new-cat-input" placeholder="Názov novej kategórie">
+            <button type="button" class="btn small" id="btn-confirm-newcat">Pridať</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Bol tento nákup dôležitý?</label>
+          <div class="segmented imp-seg">
+            <button type="button" class="sel-important active" data-val="true">✔ Dôležité</button>
+            <button type="button" class="sel-skip" data-val="false">✗ Nepodstatné</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="f-note">Poznámka (nepovinné)</label>
+          <input type="text" id="f-note" placeholder="napr. večera s priateľmi">
+        </div>
+
+        <button type="button" class="btn" id="btn-save-expense">Uložiť výdavok</button>
+      </div>
+
+      <h3 class="sub-title">Posledné záznamy</h3>
+      <ul class="tx-list" id="recent-list"></ul>
+    </section>
+
+    <!-- STATS -->
+    <section class="panel" id="tab-stats">
+      <h2 class="section-title">Mesačný prehľad</h2>
+      <div class="field">
+        <label for="stats-month">Mesiac</label>
+        <input type="month" id="stats-month">
+      </div>
+      <div id="stats-content"></div>
+    </section>
+
+    <!-- CATEGORIES -->
+    <section class="panel" id="tab-categories">
+      <h2 class="section-title">Kategórie</h2>
+      <p style="color:var(--ink-soft);font-size:13px;margin-top:-6px;">Kategóriu používanú v zázname nie je možné vymazať.</p>
+      <ul class="cat-list" id="cat-list"></ul>
+      <h3 class="sub-title">Pridať novú kategóriu</h3>
+      <div class="cat-add-row">
+        <input type="text" id="cat-tab-input" placeholder="Názov kategórie">
+        <button type="button" class="btn small" id="cat-tab-add-btn">Pridať</button>
+      </div>
+
+      <h3 class="sub-title">Uložení príjemcovia</h3>
+      <p style="color:var(--ink-soft);font-size:13px;margin-top:-4px;">Ukladajú sa automaticky pri zápise výdavku. Klepnutím na ✕ ich odstrániš z ponuky.</p>
+      <ul class="cat-list" id="payee-list"></ul>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="panel" id="tab-settings">
+      <h2 class="section-title">Nastavenia</h2>
+
+      <h3 class="sub-title">Bankové účty</h3>
+      <div class="acct-edit">
+        <div class="row">
+          <div class="field" style="flex:1.4;">
+            <label for="acct1-name">Účet 1 – názov</label>
+            <input type="text" id="acct1-name" placeholder="napr. Tatra banka">
+          </div>
+          <div class="field">
+            <label for="acct1-balance">Zostatok (€)</label>
+            <input type="number" id="acct1-balance" step="0.01" inputmode="decimal" placeholder="0,00">
+          </div>
+        </div>
+      </div>
+      <div class="acct-edit">
+        <div class="row">
+          <div class="field" style="flex:1.4;">
+            <label for="acct2-name">Účet 2 – názov</label>
+            <input type="text" id="acct2-name" placeholder="napr. Revolut">
+          </div>
+          <div class="field">
+            <label for="acct2-balance">Zostatok (€)</label>
+            <input type="number" id="acct2-balance" step="0.01" inputmode="decimal" placeholder="0,00">
+          </div>
+        </div>
+      </div>
+      <button class="btn secondary small" id="btn-save-accounts">Uložiť účty</button>
+      <p style="color:var(--ink-soft);font-size:12px;margin-top:8px;line-height:1.5;">
+        Zostatok uprav vždy, keď ti príde výplata alebo iný príjem. Každý výdavok sa automaticky odpočíta z vybraného účtu.
+      </p>
+
+      <h3 class="sub-title">Mesačný limit výdavkov</h3>
+      <div class="row">
+        <div class="field">
+          <label for="f-budget">Maximálna suma (€ / mesiac)</label>
+          <input type="number" id="f-budget" step="1" min="0" inputmode="decimal" placeholder="napr. 400">
+        </div>
+      </div>
+      <button class="btn secondary small" id="btn-save-budget">Uložiť limit</button>
+
+      <h3 class="sub-title">Dáta a záloha</h3>
+      <div id="data-overview"></div>
+      <div class="export-row">
+        <button class="btn secondary" id="btn-export-csv">Export CSV</button>
+        <button class="btn secondary" id="btn-export-json">Záloha JSON</button>
+      </div>
+      <div class="export-row">
+        <button class="btn secondary" id="btn-import-json">Obnoviť zo zálohy (JSON)</button>
+        <input type="file" id="import-file" accept=".json,application/json" style="display:none;">
+      </div>
+      <p style="color:var(--ink-soft);font-size:12px;margin-top:10px;line-height:1.5;">
+        Dáta sú uložené <strong>dlhodobo v tomto prehliadači</strong> na tomto zariadení – vydržia aj po reštarte telefónu.
+        Vymažú sa len ak ručne vyčistíš dáta prehliadača. Preto si <strong>raz za čas stiahni zálohu JSON</strong> –
+        vieš ju kedykoľvek obnoviť, aj na inom zariadení.
+      </p>
+      <button class="btn danger-outline" id="btn-archive-old" style="margin-top:8px;">Exportovať a vymazať záznamy staršie ako 1 rok</button>
+
+      <h3 class="sub-title">Inštalácia na plochu telefónu</h3>
+      <div class="help-box">
+        <strong>📱 iPhone / iPad (Safari)</strong><br>
+        Otvor tento súbor v Safari → klepni na <strong>zdieľanie ☐↑</strong> → <em>„Pridať na plochu"</em> → na ploche sa objaví ikona a app sa otvára na celú obrazovku.<br><br>
+        <strong>🤖 Android (Chrome)</strong><br>
+        Otvor súbor v Chrome → menu <strong>⋮</strong> → <em>„Pridať na plochu"</em> / <em>„Nainštalovať aplikáciu"</em>.<br><br>
+        <strong>💻 Počítač</strong><br>
+        Ulož súbor a záložkuj ho v prehliadači (Ctrl+D).<br><br>
+        <em>Dôležité: dáta sú viazané na zariadenie a prehliadač, v ktorom app používaš. Ak chceš prejsť na iné zariadenie, sprav si zálohu JSON a tam ju obnov.</em>
+      </div>
+    </section>
+  </main>
+</div>
+
+<nav class="bottom-tabs">
+  <button class="tab-btn active" data-tab="add"><span class="ico">＋</span>Pridať</button>
+  <button class="tab-btn" data-tab="stats"><span class="ico">📊</span>Prehľad</button>
+  <button class="tab-btn" data-tab="categories"><span class="ico">🗂</span>Kategórie</button>
+  <button class="tab-btn" data-tab="settings"><span class="ico">⚙️</span>Nastavenia</button>
+</nav>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+  const LS = {
+    get:(k,d)=>{ try{ const v=localStorage.getItem(k); return v!==null?JSON.parse(v):d; }catch(e){ return d; } },
+    set:(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ showToast('Ukladanie zlyhalo – pamäť je plná.',true); return false; } }
+  };
+
+  const DEFAULT_CATS=['Jedlo a nápoje','Doprava','Bydlenie','Zábava','Oblečenie','Zdravie','Vzdelávanie','Domácnosť','Iné'];
+  const COLORS=['#1f6b5c','#b1502e','#7a5475','#a3822f','#475c7a','#5f7a3d','#9c5a5a','#8a6b4a','#3f7d92','#6b4f8a','#4a7a6b','#8a5f32'];
+  const MONTHS=['január','február','marec','apríl','máj','jún','júl','august','september','október','november','december'];
+
+  let expenses   = LS.get('vd_expenses', []);
+  let categories = LS.get('vd_categories', DEFAULT_CATS.slice());
+  let budgetLimit= LS.get('vd_budget', 0);
+  let accounts   = LS.get('vd_accounts', [
+    {id:'a1', name:'Účet 1', balance:0},
+    {id:'a2', name:'Účet 2', balance:0}
+  ]);
+  let payees     = LS.get('vd_payees', []); // {name, category, important, lastAmount, accountId, count}
+
+  let formImportant = true;
+  let formAccountId = accounts[0].id;
+
+  // ---------- helpers ----------
+  const save = (k,v)=>LS.set(k,v);
+  function todayStr(){ const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); }
+  function currentMonth(){ return todayStr().slice(0,7); }
+  function fmtEUR(n){ return new Intl.NumberFormat('sk-SK',{style:'currency',currency:'EUR'}).format(n||0); }
+  function fmtDate(s){ if(!s)return''; const[y,m,d]=s.split('-'); return `${d}.${m}.${y}`; }
+  function uid(){ return Date.now()+'-'+Math.random().toString(36).slice(2,8); }
+  function catColor(n){ const i=categories.indexOf(n); return COLORS[Math.max(0,i)%COLORS.length]; }
+  function esc(s){ const d=document.createElement('div'); d.textContent=s??''; return d.innerHTML; }
+  function acctById(id){ return accounts.find(a=>a.id===id); }
+  function showToast(msg,err){
+    const t=document.getElementById('toast');
+    t.textContent=msg; t.className=err?'show err':'show';
+    clearTimeout(t._t); t._t=setTimeout(()=>{t.className='';},2600);
+  }
+
+  // ---------- balance card ----------
+  function renderBalance(){
+    const total = accounts.reduce((s,a)=>s+(a.balance||0),0);
+    const tEl = document.getElementById('total-balance');
+    tEl.textContent = fmtEUR(total);
+    tEl.classList.toggle('negative', total<0);
+    document.getElementById('acct-chips').innerHTML = accounts.map(a=>`
+      <div class="acct-chip">
+        <div class="an">${esc(a.name)}</div>
+        <div class="ab ${a.balance<0?'negative':''}">${fmtEUR(a.balance)}</div>
+      </div>`).join('');
+  }
+
+  // ---------- account segmented in form ----------
+  function renderAcctSeg(){
+    const seg=document.getElementById('acct-seg');
+    seg.innerHTML = accounts.map(a=>
+      `<button type="button" data-acct="${a.id}" class="${a.id===formAccountId?'active':''}">${esc(a.name)}</button>`
+    ).join('');
+    seg.querySelectorAll('button').forEach(b=>{
+      b.addEventListener('click',()=>{
+        formAccountId=b.dataset.acct;
+        seg.querySelectorAll('button').forEach(x=>x.classList.remove('active'));
+        b.classList.add('active');
+      });
+    });
+  }
+
+  // ---------- payees ----------
+  function upsertPayee(name, data){
+    const key=name.trim().toLowerCase();
+    if(!key) return;
+    const ex = payees.find(p=>p.name.toLowerCase()===key);
+    if(ex){
+      ex.category=data.category; ex.important=data.important;
+      ex.lastAmount=data.lastAmount; ex.accountId=data.accountId;
+      ex.count=(ex.count||1)+1;
+      ex.name=name.trim();
+    } else {
+      payees.push({name:name.trim(), ...data, count:1});
+    }
+    save('vd_payees', payees);
+    renderPayeeUI();
+  }
+
+  function deletePayee(name){
+    payees = payees.filter(p=>p.name!==name);
+    save('vd_payees', payees);
+    renderPayeeUI();
+    renderPayeeList();
+  }
+
+  function renderPayeeUI(){
+    // datalist
+    document.getElementById('payee-datalist').innerHTML =
+      payees.map(p=>`<option value="${esc(p.name)}">`).join('');
+    // quick chips – top 8 by usage
+    const top = payees.slice().sort((a,b)=>(b.count||0)-(a.count||0)).slice(0,8);
+    document.getElementById('payee-chips').innerHTML = top.map(p=>
+      `<button type="button" class="payee-chip" data-name="${esc(p.name)}">${esc(p.name)}${p.lastAmount?`<span class="pc-amt">${fmtEUR(p.lastAmount)}</span>`:''}</button>`
+    ).join('');
+    document.querySelectorAll('.payee-chip').forEach(ch=>{
+      ch.addEventListener('click',()=>applyPayee(ch.dataset.name));
+    });
+  }
+
+  function applyPayee(name){
+    const p = payees.find(x=>x.name===name);
+    if(!p) return;
+    document.getElementById('f-payee').value = p.name;
+    if(p.category && categories.includes(p.category)) document.getElementById('f-category').value=p.category;
+    if(p.lastAmount) document.getElementById('f-amount').value=p.lastAmount;
+    formImportant = p.important!==false;
+    document.querySelectorAll('.imp-seg button').forEach(b=>b.classList.remove('active'));
+    document.querySelector(formImportant?'.imp-seg .sel-important':'.imp-seg .sel-skip').classList.add('active');
+    if(p.accountId && acctById(p.accountId)){
+      formAccountId=p.accountId;
+      renderAcctSeg();
+    }
+    document.getElementById('f-amount').focus();
+    document.getElementById('f-amount').select && document.getElementById('f-amount').select();
+  }
+
+  function renderPayeeList(){
+    const el=document.getElementById('payee-list');
+    if(!payees.length){ el.innerHTML='<li class="empty-note">Zatiaľ žiadni uložení príjemcovia.</li>'; return; }
+    const sorted=payees.slice().sort((a,b)=>(b.count||0)-(a.count||0));
+    el.innerHTML=sorted.map(p=>`
+      <li class="cat-row">
+        <span class="name">${esc(p.name)} <span style="color:var(--ink-soft);font-size:12px;">· ${esc(p.category||'')}</span></span>
+        <span class="count">${p.count||1}×</span>
+        <button class="del-cat-btn" onclick="App.delPayee('${esc(p.name).replace(/'/g,"\\'")}')">✕</button>
+      </li>`).join('');
+  }
+
+  // ---------- tabs ----------
+  function initTabs(){
+    document.querySelectorAll('.tab-btn').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+        if(btn.dataset.tab==='stats') renderStats();
+        if(btn.dataset.tab==='categories'){ renderCategoriesTab(); renderPayeeList(); }
+        if(btn.dataset.tab==='settings'){ renderDataOverview(); fillAccountInputs(); }
+      });
+    });
+  }
+
+  // ---------- add expense ----------
+  function initAddForm(){
+    document.getElementById('f-date').value=todayStr();
+
+    document.querySelectorAll('.imp-seg button').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        formImportant=btn.dataset.val==='true';
+        document.querySelectorAll('.imp-seg button').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    document.getElementById('btn-save-expense').addEventListener('click', addExpense);
+    ['f-amount','f-note','f-payee'].forEach(id=>{
+      document.getElementById(id).addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addExpense(); } });
+    });
+
+    document.getElementById('btn-toggle-newcat').addEventListener('click',()=>{
+      const box=document.getElementById('inline-add-cat');
+      box.classList.toggle('show');
+      if(box.classList.contains('show')) document.getElementById('new-cat-input').focus();
+    });
+    document.getElementById('btn-confirm-newcat').addEventListener('click',()=>{
+      const inp=document.getElementById('new-cat-input');
+      if(addCategory(inp.value)){
+        inp.value='';
+        document.getElementById('inline-add-cat').classList.remove('show');
+        document.getElementById('f-category').value=categories[categories.length-1];
+      }
+    });
+    document.getElementById('new-cat-input').addEventListener('keydown',e=>{
+      if(e.key==='Enter'){ e.preventDefault(); document.getElementById('btn-confirm-newcat').click(); }
+    });
+
+    // datalist pick -> apply saved payee data
+    document.getElementById('f-payee').addEventListener('change',e=>{
+      const p=payees.find(x=>x.name.toLowerCase()===e.target.value.trim().toLowerCase());
+      if(p) applyPayee(p.name);
+    });
+  }
+
+  function addExpense(){
+    const date=document.getElementById('f-date').value;
+    const amount=parseFloat(document.getElementById('f-amount').value);
+    const category=document.getElementById('f-category').value;
+    const note=document.getElementById('f-note').value.trim();
+    const payee=document.getElementById('f-payee').value.trim();
+
+    if(!date){ showToast('Vyplň dátum.',true); return; }
+    if(!amount||amount<=0){ showToast('Zadaj platnú sumu.',true); return; }
+    if(!category){ showToast('Vyber kategóriu.',true); return; }
+
+    const acct=acctById(formAccountId)||accounts[0];
+    const amt=Math.round(amount*100)/100;
+
+    expenses.push({ id:uid(), date, amount:amt, category, important:formImportant, note, payee, accountId:acct.id });
+    if(!save('vd_expenses',expenses)){ expenses.pop(); return; }
+
+    // deduct from account
+    acct.balance=Math.round((acct.balance-amt)*100)/100;
+    save('vd_accounts',accounts);
+
+    // remember payee
+    if(payee){
+      upsertPayee(payee,{category, important:formImportant, lastAmount:amt, accountId:acct.id});
+    }
+
+    // reset form (keep date & account)
+    document.getElementById('f-amount').value='';
+    document.getElementById('f-note').value='';
+    document.getElementById('f-payee').value='';
+    formImportant=true;
+    document.querySelectorAll('.imp-seg button').forEach(b=>b.classList.remove('active'));
+    document.querySelector('.imp-seg .sel-important').classList.add('active');
+
+    renderBalance();
+    renderRecentList();
+    checkWeeklyBanner();
+    showToast(`Výdavok uložený · ${esc(acct.name)}: ${fmtEUR(acct.balance)}`);
+  }
+
+  function deleteExpense(id){
+    const tx=expenses.find(x=>x.id===id);
+    if(!tx) return;
+    if(!confirm('Vymazať tento výdavok? Suma sa vráti späť na účet.')) return;
+    const acct=acctById(tx.accountId);
+    if(acct){
+      acct.balance=Math.round((acct.balance+tx.amount)*100)/100;
+      save('vd_accounts',accounts);
+    }
+    expenses=expenses.filter(x=>x.id!==id);
+    save('vd_expenses',expenses);
+    renderBalance();
+    renderRecentList();
+    renderCategoriesTab();
+  }
+
+  function renderRecentList(){
+    const el=document.getElementById('recent-list');
+    if(!expenses.length){ el.innerHTML='<li class="empty-note">Žiadne záznamy. Pridaj prvý výdavok vyššie.</li>'; return; }
+    const sorted=expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
+    el.innerHTML=sorted.slice(0,200).map(tx=>{
+      const acct=acctById(tx.accountId);
+      return `<li class="tx-row">
+        <span class="tx-dot" style="background:${catColor(tx.category)}"></span>
+        <span class="tx-main">
+          <span class="tx-cat">${esc(tx.payee||tx.category)}</span>${tx.important?'':' <span class="tag-skip">· nepodstatné</span>'}
+          <br><span class="tx-note">${esc(tx.payee?tx.category:'')}${tx.note?(tx.payee?' · ':'')+esc(tx.note):''}</span>
+          <span class="tx-meta">${fmtDate(tx.date)}${acct?` <span class="tag-acct">· ${esc(acct.name)}</span>`:''}</span>
+        </span>
+        <span class="tx-amount">−${fmtEUR(tx.amount)}</span>
+        <button class="tx-del" onclick="App.del('${tx.id}')" title="Vymazať">✕</button>
+      </li>`;
+    }).join('');
+  }
+
+  // ---------- categories ----------
+  function renderCategorySelect(){
+    const sel=document.getElementById('f-category');
+    const prev=sel.value;
+    sel.innerHTML=categories.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    if(categories.includes(prev)) sel.value=prev;
+  }
+
+  function addCategory(name){
+    name=(name||'').trim();
+    if(!name){ showToast('Zadaj názov kategórie.',true); return false; }
+    if(categories.some(c=>c.toLowerCase()===name.toLowerCase())){ showToast('Kategória už existuje.',true); return false; }
+    categories.push(name);
+    if(!save('vd_categories',categories)){ categories.pop(); return false; }
+    renderCategorySelect(); renderCategoriesTab();
+    showToast('Kategória pridaná.');
+    return true;
+  }
+
+  function deleteCategory(name){
+    const used=expenses.filter(x=>x.category===name).length;
+    if(used>0){ showToast(`Používa sa v ${used} zázname(och).`,true); return; }
+    if(categories.length<=1){ showToast('Musí ostať aspoň jedna kategória.',true); return; }
+    if(!confirm(`Vymazať kategóriu „${name}"?`)) return;
+    categories=categories.filter(c=>c!==name);
+    save('vd_categories',categories);
+    renderCategorySelect(); renderCategoriesTab();
+  }
+
+  function renderCategoriesTab(){
+    const el=document.getElementById('cat-list');
+    el.innerHTML=categories.map(c=>{
+      const cnt=expenses.filter(x=>x.category===c).length;
+      return `<li class="cat-row">
+        <span class="tx-dot" style="background:${catColor(c)}"></span>
+        <span class="name">${esc(c)}</span>
+        <span class="count">${cnt}</span>
+        <button class="del-cat-btn" ${cnt?'disabled':''} onclick="App.delCat('${esc(c).replace(/'/g,"\\'")}')">✕</button>
+      </li>`;
+    }).join('');
+    document.getElementById('cat-tab-add-btn').onclick=()=>{
+      const inp=document.getElementById('cat-tab-input');
+      if(addCategory(inp.value)) inp.value='';
+    };
+    document.getElementById('cat-tab-input').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); document.getElementById('cat-tab-add-btn').click(); } };
+  }
+
+  // ---------- stats ----------
+  function renderStats(){
+    const monthVal=document.getElementById('stats-month').value||currentMonth();
+    const txs=expenses.filter(x=>x.date.startsWith(monthVal));
+    const total=txs.reduce((s,x)=>s+x.amount,0);
+    const [yr,mo]=monthVal.split('-');
+    const monthLabel=`${MONTHS[parseInt(mo,10)-1]} ${yr}`;
+
+    let statusHtml='',progressHtml='';
+    if(budgetLimit>0){
+      const pct=Math.min(100,(total/budgetLimit)*100);
+      const over=total>budgetLimit;
+      statusHtml=`<div class="receipt-status ${over?'warn':'ok'}">${over?`⚠ Prekročenie o ${fmtEUR(total-budgetLimit)}`:`✔ Zostáva ${fmtEUR(budgetLimit-total)}`}</div>`;
+      progressHtml=`<div class="receipt-line"><span class="lbl">Limit</span><span class="val">${fmtEUR(budgetLimit)}</span></div>
+        <div class="progress-track"><div class="progress-fill ${over?'over':''}" style="width:${pct}%"></div></div>`;
+    } else {
+      statusHtml=`<div class="receipt-status" style="color:var(--ink-soft)">Nastav limit v Nastaveniach.</div>`;
+    }
+
+    let html=`<div class="receipt">
+      <p class="receipt-month">${monthLabel}</p>
+      <div class="receipt-line receipt-total"><span class="lbl">Spolu minuté</span><span class="val">${fmtEUR(total)}</span></div>
+      ${progressHtml}${statusHtml}
+    </div><div class="perforation"></div>`;
+
+    if(!txs.length){
+      html+='<p class="empty-note">Žiadne záznamy pre tento mesiac.</p>';
+      document.getElementById('stats-content').innerHTML=html; return;
+    }
+
+    // per account
+    html+='<h3 class="sub-title">Podľa účtov</h3>';
+    accounts.forEach(a=>{
+      const amt=txs.filter(x=>x.accountId===a.id).reduce((s,x)=>s+x.amount,0);
+      const pct=total>0?(amt/total*100):0;
+      html+=`<div class="tally-row">
+        <div class="tally-head">
+          <span class="cat-name">${esc(a.name)}</span>
+          <span class="amt">${fmtEUR(amt)} · ${pct.toFixed(0)} %</span>
+        </div>
+        <div class="tally-bar-track"><div class="tally-bar-fill" style="width:${pct}%;background:var(--accent)"></div></div>
+      </div>`;
+    });
+
+    // per category
+    const byCat={};
+    txs.forEach(x=>{ byCat[x.category]=(byCat[x.category]||0)+x.amount; });
+    const catEntries=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+    html+='<h3 class="sub-title">Podľa kategórií</h3>';
+    catEntries.forEach(([cat,amt])=>{
+      const pct=total>0?(amt/total*100):0;
+      html+=`<div class="tally-row">
+        <div class="tally-head">
+          <span class="cat-name"><span class="tx-dot" style="background:${catColor(cat)}"></span>${esc(cat)}</span>
+          <span class="amt">${fmtEUR(amt)} · ${pct.toFixed(0)} %</span>
+        </div>
+        <div class="tally-bar-track"><div class="tally-bar-fill" style="width:${pct}%;background:${catColor(cat)}"></div></div>
+      </div>`;
+    });
+
+    // important vs not
+    const impAmt=txs.filter(x=>x.important).reduce((s,x)=>s+x.amount,0);
+    const skipAmt=total-impAmt;
+    const skipPct=total>0?Math.round(skipAmt/total*100):0;
+    html+=`<h3 class="sub-title">Dôležité vs. nepodstatné</h3>
+      <div class="compare-block">
+        <div class="compare-item imp"><span class="num">${fmtEUR(impAmt)}</span><span class="lab">dôležité (${100-skipPct} %)</span></div>
+        <div class="compare-item skip"><span class="num">${fmtEUR(skipAmt)}</span><span class="lab">nepodstatné (${skipPct} %)</span></div>
+      </div>`;
+
+    // top payees this month
+    const byPayee={};
+    txs.filter(x=>x.payee).forEach(x=>{ byPayee[x.payee]=(byPayee[x.payee]||0)+x.amount; });
+    const topP=Object.entries(byPayee).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    if(topP.length){
+      html+='<h3 class="sub-title">Najväčší príjemcovia</h3>';
+      topP.forEach(([p,amt])=>{
+        html+=`<div class="data-stat"><span>${esc(p)}</span><span class="v">${fmtEUR(amt)}</span></div>`;
+      });
+    }
+
+    // savings tip
+    const skipByCat={};
+    txs.filter(x=>!x.important).forEach(x=>{ skipByCat[x.category]=(skipByCat[x.category]||0)+x.amount; });
+    const topSkip=Object.entries(skipByCat).sort((a,b)=>b[1]-a[1]);
+    if(topSkip.length){
+      const [c,a]=topSkip[0];
+      html+=`<div class="tip-box warn">Najviac peňazí na nepodstatné veci ti odchádza v kategórii „${esc(c)}" – ${fmtEUR(a)} tento mesiac. Tu je najväčší priestor na úsporu.</div>`;
+    } else {
+      html+=`<div class="tip-box">Tento mesiac máš všetky výdavky označené ako dôležité – výborná disciplína!</div>`;
+    }
+
+    document.getElementById('stats-content').innerHTML=html;
+  }
+
+  // ---------- settings ----------
+  function fillAccountInputs(){
+    document.getElementById('acct1-name').value=accounts[0].name;
+    document.getElementById('acct1-balance').value=accounts[0].balance||'';
+    document.getElementById('acct2-name').value=accounts[1].name;
+    document.getElementById('acct2-balance').value=accounts[1].balance||'';
+  }
+
+  function initSettings(){
+    fillAccountInputs();
+    document.getElementById('f-budget').value=budgetLimit||'';
+
+    document.getElementById('btn-save-accounts').addEventListener('click',()=>{
+      const n1=document.getElementById('acct1-name').value.trim()||'Účet 1';
+      const n2=document.getElementById('acct2-name').value.trim()||'Účet 2';
+      const b1=parseFloat(document.getElementById('acct1-balance').value);
+      const b2=parseFloat(document.getElementById('acct2-balance').value);
+      accounts[0].name=n1; accounts[1].name=n2;
+      accounts[0].balance=isNaN(b1)?0:Math.round(b1*100)/100;
+      accounts[1].balance=isNaN(b2)?0:Math.round(b2*100)/100;
+      save('vd_accounts',accounts);
+      renderBalance(); renderAcctSeg(); renderRecentList();
+      showToast('Účty uložené.');
+    });
+
+    document.getElementById('btn-save-budget').addEventListener('click',()=>{
+      const v=parseFloat(document.getElementById('f-budget').value);
+      budgetLimit=(!v||v<0)?0:Math.round(v*100)/100;
+      save('vd_budget',budgetLimit);
+      showToast('Limit uložený.');
+    });
+
+    document.getElementById('btn-export-csv').addEventListener('click',exportCSV);
+    document.getElementById('btn-export-json').addEventListener('click',exportJSON);
+    document.getElementById('btn-archive-old').addEventListener('click',archiveOld);
+    document.getElementById('stats-month').addEventListener('change',renderStats);
+
+    document.getElementById('btn-import-json').addEventListener('click',()=>{
+      document.getElementById('import-file').click();
+    });
+    document.getElementById('import-file').addEventListener('change',importJSON);
+  }
+
+  function renderDataOverview(){
+    const el=document.getElementById('data-overview');
+    if(!expenses.length){ el.innerHTML='<div class="data-stat"><span>Záznamy</span><span class="v">0</span></div>'; return; }
+    const dates=expenses.map(x=>x.date).sort();
+    const oldCnt=expenses.filter(x=>x.date<cutoffDate()).length;
+    el.innerHTML=`
+      <div class="data-stat"><span>Počet záznamov</span><span class="v">${expenses.length}</span></div>
+      <div class="data-stat"><span>Najstarší</span><span class="v">${fmtDate(dates[0])}</span></div>
+      <div class="data-stat"><span>Najnovší</span><span class="v">${fmtDate(dates[dates.length-1])}</span></div>
+      <div class="data-stat"><span>Uložení príjemcovia</span><span class="v">${payees.length}</span></div>
+      <div class="data-stat"><span>Staršie ako 1 rok</span><span class="v">${oldCnt}</span></div>`;
+  }
+
+  function cutoffDate(){
+    const d=new Date(); d.setDate(d.getDate()-365);
+    return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  }
+
+  function dlBlob(content,name,mime){
+    const b=new Blob([content],{type:mime});
+    const u=URL.createObjectURL(b);
+    const a=document.createElement('a'); a.href=u; a.download=name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(u),1500);
+  }
+
+  function exportCSV(){
+    if(!expenses.length){ showToast('Žiadne dáta.',true); return; }
+    const hdr=['datum','suma_eur','prijemca','kategoria','ucet','dolezitost','poznamka'];
+    const rows=expenses.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(x=>{
+      const acct=acctById(x.accountId);
+      return [
+        x.date, x.amount.toFixed(2).replace('.',','), (x.payee||'').replace(/["\n\r;]/g,' '),
+        x.category, acct?acct.name:'', x.important?'dolezite':'nepodstatne',
+        (x.note||'').replace(/["\n\r;]/g,' ')
+      ];
+    });
+    const csv=[hdr.join(';'),...rows.map(r=>r.map(v=>`"${v}"`).join(';'))].join('\r\n');
+    dlBlob('\uFEFF'+csv,`vydavky-${todayStr()}.csv`,'text/csv;charset=utf-8');
+    showToast('CSV exportovaný.');
+  }
+
+  function exportJSON(){
+    const data={
+      app:'vydavkovy-dennik', version:2,
+      exportedAt:new Date().toISOString(),
+      accounts, categories, budgetLimit, payees, expenses
+    };
+    dlBlob(JSON.stringify(data,null,2),`vydavky-zaloha-${todayStr()}.json`,'application/json');
+    showToast('Záloha JSON stiahnutá.');
+  }
+
+  function importJSON(e){
+    const file=e.target.files[0];
+    if(!file) return;
+    const reader=new FileReader();
+    reader.onload=()=>{
+      try{
+        const data=JSON.parse(reader.result);
+        if(!data||!Array.isArray(data.expenses)) throw new Error('bad');
+        if(!confirm(`Obnoviť zálohu z ${data.exportedAt?fmtDate(data.exportedAt.slice(0,10)):'?'} (${data.expenses.length} záznamov)?\nSúčasné dáta budú nahradené.`)){ e.target.value=''; return; }
+        expenses=data.expenses;
+        if(Array.isArray(data.categories)&&data.categories.length) categories=data.categories;
+        if(Array.isArray(data.accounts)&&data.accounts.length===2) accounts=data.accounts;
+        if(Array.isArray(data.payees)) payees=data.payees;
+        if(typeof data.budgetLimit==='number') budgetLimit=data.budgetLimit;
+        formAccountId=accounts[0].id;
+        save('vd_expenses',expenses); save('vd_categories',categories);
+        save('vd_accounts',accounts); save('vd_payees',payees); save('vd_budget',budgetLimit);
+        renderBalance(); renderAcctSeg(); renderCategorySelect(); renderRecentList();
+        renderCategoriesTab(); renderPayeeUI(); renderPayeeList(); renderDataOverview();
+        fillAccountInputs();
+        document.getElementById('f-budget').value=budgetLimit||'';
+        showToast('Záloha obnovená ✓');
+      }catch(err){
+        showToast('Neplatný súbor zálohy.',true);
+      }
+      e.target.value='';
+    };
+    reader.readAsText(file);
+  }
+
+  function archiveOld(){
+    const cut=cutoffDate();
+    const old=expenses.filter(x=>x.date<cut);
+    if(!old.length){ showToast('Žiadne záznamy staršie ako 1 rok.'); return; }
+    if(!confirm(`Exportovať a vymazať ${old.length} záznamov starších ako 1 rok?\n(Zostatky na účtoch sa nezmenia.)`)) return;
+    dlBlob(JSON.stringify({archivedAt:new Date().toISOString(),expenses:old},null,2),
+      `vydavky-archiv-${todayStr()}.json`,'application/json');
+    expenses=expenses.filter(x=>x.date>=cut);
+    save('vd_expenses',expenses);
+    renderRecentList(); renderDataOverview();
+    showToast(`${old.length} záznamov archivovaných.`);
+  }
+
+  // ---------- weekly reminder ----------
+  function checkWeeklyBanner(){
+    const b=document.getElementById('weekly-banner');
+    if(!expenses.length){ b.style.display='none'; return; }
+    const last=expenses.map(x=>x.date).sort().pop();
+    const diff=Math.floor((new Date(todayStr())-new Date(last))/86400000);
+    if(diff>=7){ b.textContent=`Posledný záznam bol pred ${diff} dňami — čas na týždenný zápis!`; b.style.display='block'; }
+    else b.style.display='none';
+  }
+
+  // ---------- install prompt (Android Chrome) ----------
+  window.addEventListener('beforeinstallprompt',e=>{
+    e.preventDefault();
+    const b=document.getElementById('install-banner');
+    b.innerHTML='<strong>📲 Pridaj si aplikáciu na plochu</strong>Bude fungovať ako bežná appka, aj offline. <button class="btn small" id="btn-install" style="margin-top:8px;">Nainštalovať</button>';
+    b.style.display='block';
+    document.getElementById('btn-install').addEventListener('click',async()=>{
+      e.prompt();
+      const {outcome}=await e.userChoice;
+      if(outcome==='accepted') b.style.display='none';
+    });
+  });
+
+  // ---------- boot ----------
+  function init(){
+    initTabs(); initAddForm(); initSettings();
+    renderBalance(); renderAcctSeg();
+    renderCategorySelect(); renderRecentList();
+    renderCategoriesTab(); renderPayeeUI(); renderPayeeList();
+    renderStats(); renderDataOverview(); checkWeeklyBanner();
+  }
+
+  window.App={ del:deleteExpense, delCat:deleteCategory, delPayee:deletePayee };
+  init();
+})();
+</script>
+</body>
+</html>
